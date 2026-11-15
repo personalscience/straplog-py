@@ -17,6 +17,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from . import rsa as _rsa
 from ._sqlite import columns, connect, require_snapshot
 
 # Must match Coverage.defaultGapThresholdMs in StrapLogCore.
@@ -118,6 +119,21 @@ def pacer_sessions(path: Path, rid: int | None = None) -> list[dict]:
             open_["stop_ms"] = e["at_ms"]
             open_ = None
     return out
+
+
+def rsa(path: Path, rid: int | None = None) -> list[dict]:
+    """Heart rate following the breath per pacer session (`rsa.runs`): the app's
+    `RSASummary`. Uses the beat end times as stored, as the app does (not `beats`'
+    clamped ones), so the numbers match the app's."""
+    with _open(path) as con:
+        rid = _one_recording(con, rid, path)
+        rows = con.execute("SELECT t_end_ms_est, rr_ms FROM beat WHERE recording_id=? "
+                           "ORDER BY id", (rid,)).fetchall()
+        start, end = con.execute("SELECT started_at_ms, ended_at_ms FROM recording WHERE id=?",
+                                 (rid,)).fetchone()
+    t, rr = [r[0] for r in rows], [r[1] for r in rows]
+    end_ms = end if end is not None else (t[-1] if t else start)
+    return _rsa.runs(t, rr, pacer_sessions(path, rid), end_ms)
 
 
 def _events(con: sqlite3.Connection, rid: int, markers_only: bool) -> list[dict]:

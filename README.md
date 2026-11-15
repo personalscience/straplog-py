@@ -31,8 +31,9 @@ hrv.rolling_features(rr)      # 2-min windows, 1-min stride: hr_bpm, alpha1, rms
 | `straplog.catalog` | List a folder of exports via `index.json` |
 | `straplog.db` | Load beats and markers as DataFrames in local time |
 | `straplog.hrv` | Artifact filter, time-domain metrics, DFA α1, sliding windows. Works on any RR series |
+| `straplog.rsa` | Heart rate following a paced breath (RSA): per-breath swing, cosinor swing / sync / peak position. The app's definitions; `export.rsa` applies them per pacer session |
 | `straplog.plot` | House chart style (plotnine; `plot` extra) |
-| `straplog.cli` | `straplog ls / rr / events / pacer / meta` |
+| `straplog.cli` | `straplog ls / rr / events / pacer / rsa / meta` |
 
 ## CLI
 
@@ -41,6 +42,7 @@ straplog ls --activity sleep --since 14d
 straplog rr 251018-0712-REST --json
 straplog events 251018-0712-REST --markers
 straplog pacer 251018-0712-REST --json   # paced-breathing sessions (library: export.pacer_sessions)
+straplog rsa 251018-0712-REST --json     # RSA per pacer session, as the app's detail screen (export.rsa)
 ```
 
 A bare export name resolves against the StrapLog iCloud folder.

@@ -4,6 +4,7 @@
     straplog rr FILE [--id N] [--json]          beats: t_ms, rr_ms
     straplog events FILE [--id N] [--markers] [--json]
     straplog pacer FILE [--id N] [--json]       paced-breathing sessions
+    straplog rsa FILE [--id N] [--json]         heart rate following the breath, per pacer session
     straplog meta FILE
 
 FILE is a path or a bare export name in the iCloud folder. Times are epoch ms
@@ -20,6 +21,8 @@ from pathlib import Path
 
 from . import catalog, export
 
+RSA_COLUMNS = ("start_ms", "stop_ms", "rate", "breaths", "breaths_valid", "windows", "windows_fitted",
+               "swing_bpm", "sync", "peak_fraction")
 LS_COLUMNS = ("started_local", "activity", "name", "duration_ms", "beats", "coverage", "labels", "file")
 
 
@@ -47,6 +50,10 @@ def _events(args) -> None:
 def _pacer(args) -> None:
     _table(export.pacer_sessions(_file(args), args.id),
            ("start_ms", "stop_ms", "rate", "inhale_s", "exhale_s", "t0_ms"), args.json)
+
+
+def _rsa(args) -> None:
+    _table(export.rsa(_file(args), args.id), RSA_COLUMNS, args.json)
 
 
 def _meta(args) -> None:
@@ -93,6 +100,7 @@ def _parser() -> argparse.ArgumentParser:
     for name, run, help_ in (("rr", _rr, "beats: t_ms, rr_ms"),
                              ("events", _events, "events: at_ms, kind, label, note"),
                              ("pacer", _pacer, "paced-breathing sessions: start/stop, rate, inhale/exhale, t0"),
+                             ("rsa", _rsa, "RSA per pacer session: median swing, sync, peak position"),
                              ("meta", _meta, "meta table and index entry, as JSON")):
         c = sub.add_parser(name, help=help_)
         c.add_argument("file")
