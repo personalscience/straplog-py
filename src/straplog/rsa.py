@@ -7,8 +7,10 @@ The same definitions as the StrapLog app (HRVKit `InstantHR`, `Cosinor`, `Breath
 
 - instant HR: each beat `artifact_mask` keeps gives hr = 60000/rr at t = t_end - rr/2;
   dropped beats leave a hole, nothing is interpolated;
-- a pacer run's block starts SETTLE_MS after the pacer start and holds every whole breath
-  (breath k starts at t0 + k * period) up to the stop;
+- a pacer run's block starts SETTLE_BREATHS whole breaths after the breath the pacer start
+  falls in (breath k starts at t0 + k * period; the start snaps to the nearest breath boundary,
+  so a millisecond of jitter between the start and t0 cannot move the block by a breath) and
+  holds every whole breath up to the stop;
 - per breath: max - min HR, None with < MIN_BEATS_PER_BREATH samples or a gap > MAX_HOLE_S
   (the breath's edges count);
 - per window of WINDOW_BREATHS whole breaths, stride one breath, a cosinor
@@ -26,13 +28,20 @@ import numpy as np
 
 from .hrv import artifact_mask
 
-SETTLE_MS = 10_000
+SETTLE_BREATHS = 2
 WINDOW_BREATHS = 4
 MIN_BEATS_PER_BREATH = 4
 MAX_HOLE_S = 3.0
 MIN_SAMPLES_PER_FIT_BREATH = 3
 MAX_HOLE_FRACTION = 0.25
 _SLACK = 1e-9
+
+
+def settled_from_s(origin_s: float, start_s: float, period_s: float) -> float:
+    """Where a run's block begins: SETTLE_BREATHS breaths after the breath boundary nearest
+    start_s, on the pacer's own grid (breath k starts at origin_s + k * period_s)."""
+    k = math.floor((start_s - origin_s) / period_s + 0.5)
+    return origin_s + (k + SETTLE_BREATHS) * period_s
 
 
 def instant_hr(t_end_s, rr_ms) -> tuple[np.ndarray, np.ndarray]:
@@ -119,7 +128,9 @@ def runs(t_end_ms, rr_ms, sessions: list[dict], end_ms: int) -> list[dict]:
             stop = sessions[i + 1]["start_ms"] if i + 1 < len(sessions) else end_ms
         if stop <= p["start_ms"]:
             continue
-        b = block(t, hr, 60 / p["rate"], s(p["t0_ms"]), s(p["start_ms"] + SETTLE_MS), s(stop))
+        period = 60 / p["rate"]
+        b = block(t, hr, period, s(p["t0_ms"]), settled_from_s(s(p["t0_ms"]), s(p["start_ms"]), period),
+                  s(stop))
         if b["breaths"]:
             out.append(p | {"stop_ms": stop} | b)
     return out

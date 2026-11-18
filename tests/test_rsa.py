@@ -64,10 +64,10 @@ def test_export_rsa_per_session(tmp_path: Path):
         (START_MS + 125_000, "pacer_stop", None)])
     first, second = export.rsa(path)
     assert first["stop_ms"] == START_MS + 70_000, "unstopped: ends at the next start"
-    assert (first["breaths"], first["windows"]) == (6, 3)
+    assert (first["breaths"], first["windows"]) == (5, 2)
     assert first["swing_bpm"] == pytest.approx(10, abs=0.2)
     assert first["peak_fraction"] == pytest.approx(0.6, abs=0.02)
-    assert second["stop_ms"] == START_MS + 125_000 and second["breaths"] == 4
+    assert second["stop_ms"] == START_MS + 125_000 and second["breaths"] == 3
 
 
 @pytest.mark.skipif(not (APP_FIXTURES / "rsa-calibration-summary.json").exists(),
@@ -84,3 +84,12 @@ def test_parity_with_the_app_on_rsa_calibration():
             assert g[k] == e[k], (e["label"], k)
         for k in ("swing_bpm", "sync", "peak_fraction"):
             assert g[k] == pytest.approx(e[k], abs=1e-9), (e["label"], k)
+
+
+def test_settle_is_two_breaths_on_the_breath_grid():
+    # 13.33 s breaths (4.5/min): a millisecond either side of t0 must not move the block
+    period = 60 / 4.5
+    for jitter in (0.0, 0.001, 0.003, -0.001):
+        assert rsa.settled_from_s(100.0, 100.0 + jitter, period) == pytest.approx(100.0 + 2 * period)
+    # a pacer started k whole breaths into a pacer begun earlier settles from that breath
+    assert rsa.settled_from_s(100.0, 100.0 + 3 * period + 0.002, period) == pytest.approx(100.0 + 5 * period)
